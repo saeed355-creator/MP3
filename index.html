@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SnapLoad — Video & Audio Downloader</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --vid: #0f1629;
+    --vid-accent: #4f8eff;
+    --vid-glow: rgba(79,142,255,0.18);
+    --aud: #0e1a12;
+    --aud-accent: #3ddc84;
+    --aud-glow: rgba(61,220,132,0.18);
+    --text: #f0f4ff;
+    --muted: rgba(240,244,255,0.5);
+    --border: rgba(240,244,255,0.08);
+    --card: rgba(255,255,255,0.04);
+    --radius: 18px;
+    --transition: 0.28s cubic-bezier(.4,0,.2,1);
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: #090d1a;
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── NOISE TEXTURE ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.4rem 3rem;
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(20px);
+    background: rgba(9,13,26,0.7);
+  }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.5rem;
+    letter-spacing: -0.04em;
+    color: var(--text);
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .logo-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #4f8eff 0%, #3ddc84 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+  }
+
+  .logo span { color: #4f8eff; }
+
+  nav {
+    display: flex;
+    gap: 2rem;
+    align-items: center;
+  }
+
+  nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.875rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    transition: color var(--transition);
+  }
+  nav a:hover { color: var(--text); }
+
+  .badge-new {
+    font-size: 0.65rem;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 20px;
+    background: rgba(79,142,255,0.2);
+    color: #4f8eff;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-left: 5px;
+    vertical-align: middle;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    padding: 5rem 2rem 3rem;
+  }
+
+  .hero-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #4f8eff;
+    background: rgba(79,142,255,0.1);
+    border: 1px solid rgba(79,142,255,0.25);
+    padding: 6px 16px;
+    border-radius: 100px;
+    margin-bottom: 1.5rem;
+  }
+
+  .hero h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2.4rem, 6vw, 4.5rem);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.04em;
+    margin-bottom: 1.2rem;
+  }
+
+  .hero h1 .grad-vid {
+    background: linear-gradient(90deg, #4f8eff 0%, #a78bfa 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero h1 .grad-aud {
+    background: linear-gradient(90deg, #3ddc84 0%, #06b6d4 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero p {
+    font-size: 1.05rem;
+    color: var(--muted);
+    max-width: 520px;
+    margin: 0 auto 2rem;
+    line-height: 1.7;
+  }
+
+  /* ── PLATFORM PILLS ── */
+  .platforms {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 3.5rem;
+    position: relative;
+    z-index: 1;
+    padding: 0 2rem;
+  }
+
+  .platform-pill {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 15px;
+    border-radius: 100px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--muted);
+    transition: all var(--transition);
+    cursor: default;
+  }
+
+  .platform-pill:hover {
+    border-color: rgba(240,244,255,0.2);
+    color: var(--text);
+    background: rgba(255,255,255,0.06);
+  }
+
+  .platform-pill .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+  }
+
+  /* ── MAIN FRAME ── */
+  .main-frame {
+    position: relative;
+    z-index: 1;
+    max-width: 1200px;
+    margin: 0 auto 4rem;
+    padding: 0 1.5rem;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    border-radius: calc(var(--radius) + 4px);
+    background: var(--border);
+    overflow: hidden;
+    box-shadow: 0 40px 120px rgba(0,0,0,0.6);
+  }
+
+  /* ── PANEL BASE ── */
+  .panel {
+    position: relative;
+    padding: 2.8rem 2.5rem 3rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.6rem;
+    overflow: hidden;
+    transition: background var(--transition);
+  }
+
+  .panel::before {
+    content: '';
+    position: absolute;
+    width: 400px;
+    height: 400px;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.12;
+    pointer-events: none;
+    transition: opacity var(--transition);
+  }
+
+  .panel:hover::before { opacity: 0.22; }
+
+  /* ── VIDEO PANEL ── */
+  .panel-video {
+    background: linear-gradient(160deg, #0d1526 0%, #080d1c 100%);
+  }
+
+  .panel-video::before {
+    background: #4f8eff;
+    top: -100px;
+    right: -100px;
+  }
+
+  /* ── AUDIO PANEL ── */
+  .panel-audio {
+    background: linear-gradient(160deg, #0b1710 0%, #070d09 100%);
+  }
+
+  .panel-audio::before {
+    background: #3ddc84;
+    top: -100px;
+    left: -100px;
+  }
+
+  /* ── PANEL HEADER ── */
+  .panel-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    position: relative;
+    z-index: 1;
+  }
+
+  .panel-icon-wrap {
+    width: 52px;
+    height: 52px;
+    border-radius: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    margin-bottom: 0.8rem;
+  }
+
+  .video-icon-wrap {
+    background: rgba(79,142,255,0.15);
+    border: 1px solid rgba(79,142,255,0.3);
+    color: #4f8eff;
+  }
+
+  .audio-icon-wrap {
+    background: rgba(61,220,132,0.15);
+    border: 1px solid rgba(61,220,132,0.3);
+    color: #3ddc84;
+  }
+
+  .panel-title-group { position: relative; z-index: 1; }
+
+  .panel-type {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .panel-video .panel-type { color: #4f8eff; }
+  .panel-audio .panel-type { color: #3ddc84; }
+
+  .panel-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.6rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+  }
+
+  .panel-subtitle {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 5px;
+    line-height: 1.5;
+  }
+
+  .panel-badge {
+    font-size: 0.68rem;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 100px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .panel-video .panel-badge {
+    background: rgba(79,142,255,0.15);
+    color: #4f8eff;
+    border: 1px solid rgba(79,142,255,0.3);
+  }
+
+  .panel-audio .panel-badge {
+    background: rgba(61,220,132,0.15);
+    color: #3ddc84;
+    border: 1px solid rgba(61,220,132,0.3);
+  }
+
+  /* ── INPUT AREA ── */
+  .input-wrap {
+    position: relative;
+    z-index: 1;
+  }
+
+  .input-label {
+    font-size: 0.78rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin-bottom: 8px;
+    display: block;
+  }
+
+  .input-field {
+    width: 100%;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 13px 16px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    outline: none;
+    transition: all var(--transition);
+  }
+
+  .panel-video .input-field:focus {
+    border-color: rgba(79,142,255,0.5);
+    background: rgba(79,142,255,0.05);
+    box-shadow: 0 0 0 3px rgba(79,142,255,0.1);
+  }
+
+  .panel-audio .input-field:focus {
+    border-color: rgba(61,220,132,0.5);
+    background: rgba(61,220,132,0.05);
+    box-shadow: 0 0 0 3px rgba(61,220,132,0.1);
+  }
+
+  .input-field::placeholder { color: rgba(240,244,255,0.25); }
+
+  /* ── FORMAT SELECTOR ── */
+  .format-row {
+    position: relative;
+    z-index: 1;
+  }
+
+  .format-label {
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--muted);
+    margin-bottom: 8px;
+    display: block;
+    letter-spacing: 0.04em;
+  }
+
+  .format-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .chip {
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,0.04);
+    color: var(--muted);
+    cursor: pointer;
+    transition: all var(--transition);
+    user-select: none;
+  }
+
+  .panel-video .chip:hover,
+  .panel-video .chip.active {
+    background: rgba(79,142,255,0.15);
+    border-color: rgba(79,142,255,0.5);
+    color: #4f8eff;
+  }
+
+  .panel-audio .chip:hover,
+  .panel-audio .chip.active {
+    background: rgba(61,220,132,0.15);
+    border-color: rgba(61,220,132,0.5);
+    color: #3ddc84;
+  }
+
+  /* ── QUALITY SELECT ── */
+  .quality-select {
+    width: 100%;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 11px 14px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.88rem;
+    outline: none;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg width='12' height='8' viewBox='0 0 12 8' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L6 6L11 1' stroke='rgba(240,244,255,0.4)' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    transition: all var(--transition);
+  }
+
+  .quality-select option { background: #0d1526; }
+
+  .panel-video .quality-select:focus {
+    border-color: rgba(79,142,255,0.5);
+    box-shadow: 0 0 0 3px rgba(79,142,255,0.1);
+  }
+
+  .panel-audio .quality-select:focus {
+    border-color: rgba(61,220,132,0.5);
+    box-shadow: 0 0 0 3px rgba(61,220,132,0.1);
+  }
+
+  /* ── PROGRESS BAR ── */
+  .progress-container {
+    position: relative;
+    z-index: 1;
+    display: none;
+  }
+
+  .progress-container.visible { display: block; }
+
+  .progress-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+
+  .progress-label {
+    font-size: 0.78rem;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .progress-pct {
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+
+  .panel-video .progress-pct { color: #4f8eff; }
+  .panel-audio .progress-pct { color: #3ddc84; }
+
+  .progress-bar-track {
+    height: 5px;
+    border-radius: 100px;
+    background: rgba(255,255,255,0.08);
+    overflow: hidden;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    border-radius: 100px;
+    transition: width 0.3s ease;
+    width: 0%;
+  }
+
+  .panel-video .progress-bar-fill { background: linear-gradient(90deg, #4f8eff, #a78bfa); }
+  .panel-audio .progress-bar-fill { background: linear-gradient(90deg, #3ddc84, #06b6d4); }
+
+  /* ── RESULT CARD ── */
+  .result-card {
+    position: relative;
+    z-index: 1;
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: none;
+    gap: 12px;
+    align-items: center;
+    border: 1px solid;
+    animation: fadeUp 0.4s ease;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-card.visible { display: flex; }
+
+  .panel-video .result-card {
+    background: rgba(79,142,255,0.08);
+    border-color: rgba(79,142,255,0.25);
+  }
+
+  .panel-audio .result-card {
+    background: rgba(61,220,132,0.08);
+    border-color: rgba(61,220,132,0.25);
+  }
+
+  .result-thumb {
+    width: 54px;
+    height: 38px;
+    border-radius: 7px;
+    object-fit: cover;
+    background: rgba(255,255,255,0.1);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+  }
+
+  .result-info { flex: 1; min-width: 0; }
+
+  .result-title {
+    font-size: 0.82rem;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text);
+    margin-bottom: 3px;
+  }
+
+  .result-meta {
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+
+  /* ── DOWNLOAD BUTTON ── */
+  .btn-download {
+    width: 100%;
+    padding: 15px 20px;
+    border-radius: 14px;
+    border: none;
+    font-family: 'Syne', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    transition: all var(--transition);
+    overflow: hidden;
+  }
+
+  .btn-download::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(255,255,255,0);
+    transition: background var(--transition);
+  }
+
+  .btn-download:hover::after { background: rgba(255,255,255,0.08); }
+  .btn-download:active { transform: scale(0.98); }
+
+  .panel-video .btn-download {
+    background: linear-gradient(135deg, #4f8eff 0%, #6366f1 100%);
+    color: #fff;
+    box-shadow: 0 8px 32px rgba(79,142,255,0.3);
+  }
+
+  .panel-audio .btn-download {
+    background: linear-gradient(135deg, #3ddc84 0%, #06b6d4 100%);
+    color: #031a0d;
+    box-shadow: 0 8px 32px rgba(61,220,132,0.3);
+  }
+
+  .btn-download:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .btn-download .btn-icon { font-size: 18px; }
+
+  /* ── FEATURES ROW ── */
+  .features {
+    display: flex;
+    gap: 18px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .feature {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  .feature-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .panel-video .feature-dot { background: #4f8eff; }
+  .panel-audio .feature-dot { background: #3ddc84; }
+
+  /* ── DIVIDER ── */
+  .divider-wrap {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 20;
+  }
+
+  .divider-badge {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #090d1a;
+    border: 2px solid rgba(240,244,255,0.12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+    font-family: 'Syne', sans-serif;
+  }
+
+  /* ── HOW IT WORKS ── */
+  .how-section {
+    position: relative;
+    z-index: 1;
+    max-width: 900px;
+    margin: 0 auto 5rem;
+    padding: 0 2rem;
+    text-align: center;
+  }
+
+  .section-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.5rem;
+  }
+
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    margin-bottom: 2.5rem;
+  }
+
+  .steps-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+  }
+
+  .step-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.8rem 1.5rem;
+    text-align: left;
+    position: relative;
+    overflow: hidden;
+    transition: all var(--transition);
+  }
+
+  .step-card:hover {
+    border-color: rgba(240,244,255,0.15);
+    background: rgba(255,255,255,0.06);
+  }
+
+  .step-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 2.5rem;
+    font-weight: 800;
+    color: rgba(240,244,255,0.06);
+    position: absolute;
+    top: 10px;
+    right: 18px;
+    line-height: 1;
+  }
+
+  .step-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 11px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    margin-bottom: 1rem;
+  }
+
+  .step-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+
+  .step-desc {
+    font-size: 0.82rem;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* ── FOOTER ── */
+  footer {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    padding: 2rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  footer a { color: #4f8eff; text-decoration: none; }
+
+  /* ── TOAST ── */
+  #toast {
+    position: fixed;
+    bottom: 2rem;
+    left: 50%;
+    transform: translateX(-50%) translateY(30px);
+    background: rgba(20,25,42,0.95);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 20px;
+    font-size: 0.85rem;
+    color: var(--text);
+    z-index: 9999;
+    opacity: 0;
+    transition: all 0.35s ease;
+    backdrop-filter: blur(20px);
+    white-space: nowrap;
+  }
+
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 900px) {
+    .main-frame {
+      grid-template-columns: 1fr;
+      gap: 2px;
+    }
+    .divider-wrap { display: none; }
+    header { padding: 1.2rem 1.5rem; }
+    nav { display: none; }
+    .steps-grid { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 600px) {
+    .hero { padding: 3rem 1.5rem 2rem; }
+    .panel { padding: 2rem 1.5rem; }
+  }
+
+  /* ── WAVEFORM ANIMATION (audio panel deco) ── */
+  .waveform {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 20px;
+  }
+
+  .waveform-bar {
+    width: 3px;
+    border-radius: 2px;
+    background: #3ddc84;
+    opacity: 0.5;
+    animation: wave 1.2s ease-in-out infinite;
+  }
+
+  .waveform-bar:nth-child(1) { height: 6px; animation-delay: 0s; }
+  .waveform-bar:nth-child(2) { height: 12px; animation-delay: 0.1s; }
+  .waveform-bar:nth-child(3) { height: 18px; animation-delay: 0.2s; }
+  .waveform-bar:nth-child(4) { height: 10px; animation-delay: 0.3s; }
+  .waveform-bar:nth-child(5) { height: 16px; animation-delay: 0.4s; }
+  .waveform-bar:nth-child(6) { height: 8px; animation-delay: 0.5s; }
+  .waveform-bar:nth-child(7) { height: 14px; animation-delay: 0.15s; }
+
+  @keyframes wave {
+    0%, 100% { transform: scaleY(1); opacity: 0.5; }
+    50% { transform: scaleY(1.5); opacity: 1; }
+  }
+
+  .video-bars {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 20px;
+  }
+
+  .video-bar {
+    width: 3px;
+    border-radius: 2px;
+    background: #4f8eff;
+    animation: vpulse 1.8s ease-in-out infinite;
+  }
+
+  .video-bar:nth-child(1) { height: 4px; animation-delay: 0s; }
+  .video-bar:nth-child(2) { height: 10px; animation-delay: 0.15s; }
+  .video-bar:nth-child(3) { height: 16px; animation-delay: 0.3s; }
+  .video-bar:nth-child(4) { height: 20px; animation-delay: 0.45s; }
+  .video-bar:nth-child(5) { height: 16px; animation-delay: 0.3s; }
+  .video-bar:nth-child(6) { height: 10px; animation-delay: 0.15s; }
+  .video-bar:nth-child(7) { height: 4px; animation-delay: 0s; }
+
+  @keyframes vpulse {
+    0%, 100% { opacity: 0.3; transform: scaleY(0.7); }
+    50% { opacity: 0.9; transform: scaleY(1); }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <a class="logo" href="#">
+    <div class="logo-icon">⬇</div>
+    Snap<span>Load</span>
+  </a>
+  <nav>
+    <a href="#downloader">Downloader</a>
+    <a href="#how">How it Works</a>
+    <a href="#">Formats <span class="badge-new">New</span></a>
+  </nav>
+</header>
+
+<!-- HERO -->
+<section class="hero" id="downloader">
+  <div class="hero-eyebrow">
+    ✦ Free · Fast · No Watermark
+  </div>
+  <h1>
+    Download <span class="grad-vid">Videos</span><br>
+    & Extract <span class="grad-aud">Audio</span>
+  </h1>
+  <p>Paste any link from YouTube, Instagram, Facebook, Twitter, TikTok, and 1000+ platforms. Get your file in seconds.</p>
+</section>
+
+<!-- PLATFORM PILLS -->
+<div class="platforms">
+  <div class="platform-pill"><div class="dot" style="background:#ff0000"></div> YouTube</div>
+  <div class="platform-pill"><div class="dot" style="background:#e1306c"></div> Instagram</div>
+  <div class="platform-pill"><div class="dot" style="background:#1877f2"></div> Facebook</div>
+  <div class="platform-pill"><div class="dot" style="background:#1da1f2"></div> Twitter / X</div>
+  <div class="platform-pill"><div class="dot" style="background:#69c9d0"></div> TikTok</div>
+  <div class="platform-pill"><div class="dot" style="background:#ff4500"></div> Reddit</div>
+  <div class="platform-pill"><div class="dot" style="background:#bd081c"></div> Pinterest</div>
+  <div class="platform-pill"><div class="dot" style="background:#6e5494"></div> Tumblr</div>
+  <div class="platform-pill"><div class="dot" style="background:#aaa"></div> + 1000 more</div>
+</div>
+
+<!-- MAIN DUAL FRAME -->
+<div class="main-frame">
+
+  <!-- ═══ VIDEO PANEL ═══ -->
+  <div class="panel panel-video">
+
+    <div class="panel-header">
+      <div class="panel-title-group">
+        <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
+          <div class="panel-icon-wrap video-icon-wrap">▶</div>
+          <div class="video-bars" aria-hidden="true">
+            <div class="video-bar"></div><div class="video-bar"></div>
+            <div class="video-bar"></div><div class="video-bar"></div>
+            <div class="video-bar"></div><div class="video-bar"></div>
+            <div class="video-bar"></div>
+          </div>
+        </div>
+        <div class="panel-type">Video Download</div>
+        <div class="panel-title">Save Video</div>
+        <div class="panel-subtitle">Download in full quality — MP4, WEBM, MKV</div>
+      </div>
+      <div class="panel-badge">HD 4K</div>
+    </div>
+
+    <!-- URL Input -->
+    <div class="input-wrap">
+      <label class="input-label" for="v-url">Paste video URL</label>
+      <input class="input-field" id="v-url" type="url" placeholder="https://youtube.com/watch?v=..." autocomplete="off">
+    </div>
+
+    <!-- Format Chips -->
+    <div class="format-row">
+      <span class="format-label">Format</span>
+      <div class="format-chips" id="v-formats">
+        <div class="chip active" data-val="mp4">MP4</div>
+        <div class="chip" data-val="webm">WEBM</div>
+        <div class="chip" data-val="mkv">MKV</div>
+        <div class="chip" data-val="avi">AVI</div>
+        <div class="chip" data-val="mov">MOV</div>
+      </div>
+    </div>
+
+    <!-- Quality -->
+    <div>
+      <label class="format-label" for="v-quality">Quality</label>
+      <select class="quality-select" id="v-quality">
+        <option>4K Ultra HD (2160p)</option>
+        <option>Full HD (1080p)</option>
+        <option selected>HD (720p)</option>
+        <option>SD (480p)</option>
+        <option>Low (360p)</option>
+        <option>Best Available</option>
+      </select>
+    </div>
+
+    <!-- Progress -->
+    <div class="progress-container" id="v-progress">
+      <div class="progress-info">
+        <span class="progress-label" id="v-status">Analyzing URL...</span>
+        <span class="progress-pct" id="v-pct">0%</span>
+      </div>
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="v-fill"></div>
+      </div>
+    </div>
+
+    <!-- Result -->
+    <div class="result-card" id="v-result">
+      <div class="result-thumb">🎬</div>
+      <div class="result-info">
+        <div class="result-title" id="v-title">Video title will appear here</div>
+        <div class="result-meta" id="v-meta">Duration: — · Size: —</div>
+      </div>
+    </div>
+
+    <!-- Button -->
+    <button class="btn-download" id="v-btn" onclick="startDownload('video')">
+      <span class="btn-icon">⬇</span> Download Video
+    </button>
+
+    <!-- Features -->
+    <div class="features">
+      <div class="feature"><div class="feature-dot"></div> No watermark</div>
+      <div class="feature"><div class="feature-dot"></div> No size limit</div>
+      <div class="feature"><div class="feature-dot"></div> No sign-in</div>
+    </div>
+
+  </div>
+
+  <!-- ═══ AUDIO PANEL ═══ -->
+  <div class="panel panel-audio">
+
+    <div class="panel-header">
+      <div class="panel-title-group">
+        <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
+          <div class="panel-icon-wrap audio-icon-wrap">♪</div>
+          <div class="waveform" aria-hidden="true">
+            <div class="waveform-bar"></div><div class="waveform-bar"></div>
+            <div class="waveform-bar"></div><div class="waveform-bar"></div>
+            <div class="waveform-bar"></div><div class="waveform-bar"></div>
+            <div class="waveform-bar"></div>
+          </div>
+        </div>
+        <div class="panel-type">Audio Extract</div>
+        <div class="panel-title">Convert to MP3</div>
+        <div class="panel-subtitle">Extract audio track — MP3, AAC, FLAC, WAV</div>
+      </div>
+      <div class="panel-badge">320kbps</div>
+    </div>
+
+    <!-- URL Input -->
+    <div class="input-wrap">
+      <label class="input-label" for="a-url">Paste video URL</label>
+      <input class="input-field" id="a-url" type="url" placeholder="https://youtube.com/watch?v=..." autocomplete="off">
+    </div>
+
+    <!-- Format Chips -->
+    <div class="format-row">
+      <span class="format-label">Audio Format</span>
+      <div class="format-chips" id="a-formats">
+        <div class="chip active" data-val="mp3">MP3</div>
+        <div class="chip" data-val="aac">AAC</div>
+        <div class="chip" data-val="flac">FLAC</div>
+        <div class="chip" data-val="wav">WAV</div>
+        <div class="chip" data-val="ogg">OGG</div>
+      </div>
+    </div>
+
+    <!-- Bitrate -->
+    <div>
+      <label class="format-label" for="a-bitrate">Bitrate</label>
+      <select class="quality-select" id="a-bitrate">
+        <option>320 kbps (Highest)</option>
+        <option selected>256 kbps (High)</option>
+        <option>192 kbps (Standard)</option>
+        <option>128 kbps (Medium)</option>
+        <option>64 kbps (Small file)</option>
+      </select>
+    </div>
+
+    <!-- Progress -->
+    <div class="progress-container" id="a-progress">
+      <div class="progress-info">
+        <span class="progress-label" id="a-status">Fetching audio track...</span>
+        <span class="progress-pct" id="a-pct">0%</span>
+      </div>
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="a-fill"></div>
+      </div>
+    </div>
+
+    <!-- Result -->
+    <div class="result-card" id="a-result">
+      <div class="result-thumb">🎵</div>
+      <div class="result-info">
+        <div class="result-title" id="a-title">Track title will appear here</div>
+        <div class="result-meta" id="a-meta">Duration: — · Bitrate: —</div>
+      </div>
+    </div>
+
+    <!-- Button -->
+    <button class="btn-download" id="a-btn" onclick="startDownload('audio')">
+      <span class="btn-icon">♫</span> Convert & Download MP3
+    </button>
+
+    <!-- Features -->
+    <div class="features">
+      <div class="feature"><div class="feature-dot"></div> ID3 tags kept</div>
+      <div class="feature"><div class="feature-dot"></div> Lossless option</div>
+      <div class="feature"><div class="feature-dot"></div> Instant convert</div>
+    </div>
+
+  </div>
+
+</div><!-- /main-frame -->
+
+<!-- HOW IT WORKS -->
+<section class="how-section" id="how">
+  <div class="section-label">Simple Process</div>
+  <h2 class="section-title">How It Works</h2>
+  <div class="steps-grid">
+    <div class="step-card">
+      <div class="step-num">01</div>
+      <div class="step-icon">📋</div>
+      <div class="step-title">Paste the URL</div>
+      <div class="step-desc">Copy the link from any social media platform and paste it into the input field above.</div>
+    </div>
+    <div class="step-card">
+      <div class="step-num">02</div>
+      <div class="step-icon">⚙️</div>
+      <div class="step-title">Choose Format & Quality</div>
+      <div class="step-desc">Pick your desired format and quality. For video: MP4/WEBM. For audio: MP3/FLAC and bitrate.</div>
+    </div>
+    <div class="step-card">
+      <div class="step-num">03</div>
+      <div class="step-icon">⬇️</div>
+      <div class="step-title">Download Instantly</div>
+      <div class="step-desc">Click the download button and your file is ready within seconds — no account needed.</div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <p>SnapLoad — Free online video & audio downloader &nbsp;·&nbsp; Use responsibly and respect content creators &nbsp;·&nbsp; <a href="#">Terms</a> &nbsp;·&nbsp; <a href="#">Privacy</a></p>
+</footer>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+  /* ── CHIP SELECTION ── */
+  document.querySelectorAll('.format-chips').forEach(group => {
+    group.addEventListener('click', e => {
+      const chip = e.target.closest('.chip');
+      if (!chip) return;
+      group.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+    });
+  });
+
+  /* ── TOAST ── */
+  function showToast(msg, duration = 3000) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), duration);
+  }
+
+  /* ── FAKE DOWNLOAD FLOW (UI demo) ── */
+  const fakeVideos = [
+    { title: 'Amazing Nature Documentary 4K', meta: 'Duration: 12:34 · Estimated: ~480MB', platform: 'YouTube' },
+    { title: 'Epic Gaming Highlights Compilation', meta: 'Duration: 8:22 · Estimated: ~210MB', platform: 'Instagram' },
+    { title: 'Street Food Tour - Tokyo 2024', meta: 'Duration: 21:05 · Estimated: ~820MB', platform: 'TikTok' },
+    { title: 'Live Concert Full Performance HD', meta: 'Duration: 1:04:12 · Estimated: ~2.1GB', platform: 'Facebook' },
+  ];
+
+  const fakeAudios = [
+    { title: 'Lofi Hip Hop Radio - Study Beats', meta: 'Duration: 3:42 · Bitrate: 320kbps', platform: 'YouTube' },
+    { title: 'Podcast Episode #142 - Deep Dive', meta: 'Duration: 58:11 · Bitrate: 256kbps', platform: 'Twitter' },
+    { title: 'Official Music Video Soundtrack', meta: 'Duration: 4:08 · Bitrate: 320kbps', platform: 'Instagram' },
+  ];
+
+  function startDownload(type) {
+    const isVideo = type === 'video';
+    const urlEl = document.getElementById(isVideo ? 'v-url' : 'a-url');
+    const url = urlEl.value.trim();
+
+    if (!url) {
+      showToast('⚠️ Please paste a URL first!');
+      urlEl.focus();
+      return;
+    }
+
+    if (!url.startsWith('http')) {
+      showToast('⚠️ Please enter a valid URL starting with http://');
+      return;
+    }
+
+    const prefix = isVideo ? 'v' : 'a';
+    const btn = document.getElementById(`${prefix}-btn`);
+    const progressEl = document.getElementById(`${prefix}-progress`);
+    const fillEl = document.getElementById(`${prefix}-fill`);
+    const pctEl = document.getElementById(`${prefix}-pct`);
+    const statusEl = document.getElementById(`${prefix}-status`);
+    const resultEl = document.getElementById(`${prefix}-result`);
+    const titleEl = document.getElementById(`${prefix}-title`);
+    const metaEl = document.getElementById(`${prefix}-meta`);
+
+    const format = document.querySelector(`#${isVideo ? 'v' : 'a'}-formats .chip.active`)?.dataset.val || (isVideo ? 'mp4' : 'mp3');
+    const qualityEl = document.getElementById(isVideo ? 'v-quality' : 'a-bitrate');
+    const quality = qualityEl.options[qualityEl.selectedIndex].text;
+
+    btn.disabled = true;
+    resultEl.classList.remove('visible');
+    progressEl.classList.add('visible');
+
+    const data = isVideo
+      ? fakeVideos[Math.floor(Math.random() * fakeVideos.length)]
+      : fakeAudios[Math.floor(Math.random() * fakeAudios.length)];
+
+    const stages = isVideo
+      ? ['Detecting platform...', 'Fetching metadata...', 'Selecting stream...', 'Processing video...', 'Preparing download...']
+      : ['Detecting platform...', 'Fetching audio stream...', 'Converting to ' + format.toUpperCase() + '...', 'Encoding at ' + quality + '...', 'Finalizing...'];
+
+    let pct = 0;
+    let stageIdx = 0;
+
+    const interval = setInterval(() => {
+      pct += Math.random() * 18 + 4;
+      if (pct > 100) pct = 100;
+
+      fillEl.style.width = pct + '%';
+      pctEl.textContent = Math.round(pct) + '%';
+
+      const targetStage = Math.floor((pct / 100) * (stages.length - 1));
+      if (targetStage > stageIdx) {
+        stageIdx = targetStage;
+        statusEl.textContent = stages[stageIdx];
+      }
+
+      if (pct >= 100) {
+        clearInterval(interval);
+        setTimeout(() => {
+          progressEl.classList.remove('visible');
+          titleEl.textContent = data.title;
+          metaEl.textContent = data.meta + ' · ' + format.toUpperCase();
+          resultEl.classList.add('visible');
+          btn.disabled = false;
+          btn.innerHTML = `<span class="btn-icon">✓</span> Downloaded as ${format.toUpperCase()}!`;
+          showToast(`✅ ${isVideo ? 'Video' : 'Audio'} ready! Saved as .${format}`);
+
+          setTimeout(() => {
+            btn.innerHTML = isVideo
+              ? `<span class="btn-icon">⬇</span> Download Video`
+              : `<span class="btn-icon">♫</span> Convert & Download MP3`;
+            fillEl.style.width = '0%';
+            pctEl.textContent = '0%';
+          }, 4000);
+        }, 400);
+      }
+    }, 180);
+  }
+</script>
+</body>
+</html>
